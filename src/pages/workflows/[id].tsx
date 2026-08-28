@@ -21,6 +21,7 @@ import NodePalette from "@/components/workflows/NodePalette";
 import { IfConfig, SwitchConfig, ActionConfig } from "@/components/workflows/config";
 import { getWorkflow, saveWorkflowGraph, updateWorkflow, runWorkflow, getWorkflowRuns } from "@/handlers/api/workflow.handler";
 import { IWorkflowWithDetails } from "@/types/workflow";
+import { DEFAULT_VISIBILITY_SCOPE, VISIBILITY_SCOPE_LABELS } from "@/config/constants/workflow";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -427,6 +428,25 @@ function WorkflowEditorInner() {
               {subType === "asset_updated" && "Selects assets updated since the last successful run. On first run, uses workflow creation time."}
               {subType === "all_assets" && "Selects all assets in your library. Use with caution on large libraries."}
             </p>
+            <div className="space-y-1">
+              <Label className="text-xs">Asset Visibility</Label>
+              <Select
+                value={config?.visibilityScope ?? DEFAULT_VISIBILITY_SCOPE}
+                onValueChange={(v) => updateNodeConfig({ ...config, visibilityScope: v })}
+              >
+                <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(VISIBILITY_SCOPE_LABELS) as (keyof typeof VISIBILITY_SCOPE_LABELS)[]).map((k) => (
+                    <SelectItem key={k} value={k}>{VISIBILITY_SCOPE_LABELS[k]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[10px] text-muted-foreground">
+                Archived photos are left out unless you widen this — widen it to reach
+                them with the Unarchive action. Photos Immich keeps hidden and anything
+                in the locked folder are never included.
+              </p>
+            </div>
             {subType !== "all_assets" && (
               <div className="space-y-1">
                 <Label className="text-xs">Lookback Buffer</Label>

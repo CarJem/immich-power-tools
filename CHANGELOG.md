@@ -7,6 +7,33 @@ entry links to the commit history.
 Every release from here on gets an entry here, written for someone who
 just uses the app and doesn't want to read a diff.
 
+## Unreleased
+
+Workflows can take photos back out of the archive.
+
+### Workflows
+
+- **Added:** an **Unarchive** action, the counterpart to Archive — it puts the
+  matched photos back on your timeline.
+
+- **Added:** an **Asset Visibility** setting on every trigger: *Timeline only*
+  (the default, and what every existing workflow keeps doing), *Archived only*,
+  or *Timeline + archived*. This is what makes Unarchive useful: until now a
+  workflow could never see an archived photo in the first place, so a rule that
+  went looking for one always came back with nothing.
+
+  Photos Immich keeps hidden on your behalf — the video half of a live photo —
+  and anything in the locked folder are still never touched, whichever option
+  you pick.
+
+- **Added:** an **Archived / Not Archived** condition, so a flow running on
+  *Timeline + archived* can send the two down different branches.
+
+- **Note:** "Update Album" and "Update Tag" still require a *Timeline only*
+  trigger, and the editor will say so if you change it. They work out what to
+  remove by comparing against your timeline photos, so on a widened trigger they
+  would empty the album instead of maintaining it.
+
 ## v0.34.0 — 2026-08-01
 
 Workflows can now keep an album or tag in step with their own rules, the tag

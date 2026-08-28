@@ -1,20 +1,33 @@
-import { SQL, and, or, eq, ne, gte, lte, isNull, sql } from "drizzle-orm";
+import { SQL, and, or, eq, ne, gte, lte, isNull, inArray, sql } from "drizzle-orm";
 import { assets } from "@/schema/assets.schema";
 import { exif } from "@/schema";
 import { ICondition, IConditionMatch } from "@/types/workflow";
+import { VisibilityScope, DEFAULT_VISIBILITY_SCOPE } from "@/config/constants/workflow";
 import { subDays } from "date-fns";
+
+/** The slice of the library a run is allowed to touch. Kept here rather than in
+ *  constants/workflow.ts so that file stays free of schema imports. */
+export function visibilityClause(scope: VisibilityScope): SQL {
+  if (scope === "archive") return eq(assets.visibility, "archive");
+  // Never widen to "any visibility": that would sweep in the video half of live
+  // photos ("hidden") and the locked folder ("locked").
+  if (scope === "all") return inArray(assets.visibility, ["timeline", "archive"]);
+  return eq(assets.visibility, "timeline");
+}
 
 export function buildConditions(
   conditions: ICondition[],
   ownerId: string,
   match: IConditionMatch = "all",
+  scope: VisibilityScope = DEFAULT_VISIBILITY_SCOPE,
 ): SQL[] {
   // These four are NON-NEGOTIABLE and always ANDed. They must never be folded
   // into the OR group below — under "match any" that would make a single
-  // matching user condition pull in other owners' / trashed / archived assets.
+  // matching user condition pull in other owners' or trashed assets, or reach
+  // outside the visibility scope the trigger established.
   const base: SQL[] = [
     eq(assets.ownerId, ownerId),
-    eq(assets.visibility, "timeline"),
+    visibilityClause(scope),
     eq(assets.status, "active"),
     isNull(assets.deletedAt),
   ];
@@ -62,6 +75,11 @@ function buildSingleCondition(c: ICondition): SQL | undefined {
 
     case "is_favorited":
       return eq(assets.isFavorite, c.value !== false);
+
+    // Only meaningful when the trigger scope is wider than one visibility —
+    // otherwise the base clause has already narrowed the set to match.
+    case "visibility":
+      return eq(assets.visibility, c.value === "archive" ? "archive" : "timeline");
 
     case "date_range": {
       const parts: SQL[] = [];

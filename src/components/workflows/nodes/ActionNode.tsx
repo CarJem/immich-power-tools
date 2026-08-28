@@ -1,5 +1,5 @@
 import { Handle, Position, NodeProps } from "@xyflow/react";
-import { FolderPlus, FolderInput, FolderMinus, FolderSync, Heart, HeartOff, Archive, Tag, Tags as TagsIcon } from "lucide-react";
+import { FolderPlus, FolderInput, FolderMinus, FolderSync, Heart, HeartOff, Archive, ArchiveRestore, Tag, Tags as TagsIcon } from "lucide-react";
 
 const actionIcons: Record<string, any> = {
   create_album: FolderPlus,
@@ -10,6 +10,7 @@ const actionIcons: Record<string, any> = {
   favorite: Heart,
   unfavorite: HeartOff,
   archive: Archive,
+  unarchive: ArchiveRestore,
   tag: Tag,
   remove_tag: Tag,
 };
@@ -23,6 +24,7 @@ const actionLabels: Record<string, string> = {
   favorite: "Favorite",
   unfavorite: "Unfavorite",
   archive: "Archive",
+  unarchive: "Unarchive",
   tag: "Apply Tag",
   remove_tag: "Remove Tag",
 };

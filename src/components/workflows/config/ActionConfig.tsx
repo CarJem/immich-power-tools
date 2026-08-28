@@ -226,6 +226,6 @@ export default function ActionConfig({ subType, config, onChange }: ActionConfig
     );
   }
 
-  // favorite, unfavorite, archive — no config needed
+  // favorite, unfavorite, archive, unarchive — no config needed
   return <p className="text-xs text-muted-foreground">No configuration needed.</p>;
 }

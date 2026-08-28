@@ -1,3 +1,5 @@
+import { VisibilityScope } from "@/config/constants/workflow";
+
 export interface IWorkflow {
   id: string;
   ownerId: string;
@@ -54,7 +56,7 @@ export type ConditionType =
   | "date_range" | "date_relative" | "day_of_week"
   | "camera_make" | "camera_model" | "lens"
   | "asset_type" | "iso_range" | "focal_length"
-  | "rating" | "is_favorited" | "resolution"
+  | "rating" | "is_favorited" | "resolution" | "visibility"
   | "file_size" | "filename" | "file_extension"
   | "face_count" | "time_of_day"
   | "album"
@@ -68,6 +70,14 @@ export interface ICondition {
 /** How a node's condition list is combined. "all" = AND (default, and the
  *  historical behavior for nodes saved before this existed), "any" = OR. */
 export type IConditionMatch = "all" | "any";
+
+/** Config carried by the asset trigger nodes. `visibilityScope` is absent on
+ *  every workflow saved before it existed, which reads as "timeline" — the
+ *  behavior those workflows already had. */
+export interface IAssetTriggerData {
+  lookbackMinutes?: number;
+  visibilityScope?: VisibilityScope;
+}
 
 export interface IManualTriggerData {}
 export interface IScheduleTriggerData { cron: string; }

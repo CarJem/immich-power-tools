@@ -30,7 +30,12 @@ interface ActionResult {
 /** Assets currently in a container, restricted to the same slice of the library
  *  the trigger draws from (the owner's active, non-trashed, timeline assets).
  *  Without that restriction a sync action would strip out archived or trashed
- *  photos that the run never evaluated in the first place. */
+ *  photos that the run never evaluated in the first place.
+ *
+ *  This stays pinned to timeline even though triggers can now be widened to
+ *  archived assets — reconciling a container against a different slice of the
+ *  library than the one it was filled from would empty it. That combination is
+ *  refused up front by validateWorkflowGraph (SYNC_VISIBILITY_ERROR). */
 const syncScope = (ownerId: string) => [
   eq(assets.ownerId, ownerId),
   eq(assets.visibility, "timeline"),
@@ -343,6 +348,11 @@ export async function executeAction(
     case "archive": {
       await immichFetchBatched("/assets", "PUT", assetIds, { visibility: "archive" }, user);
       return { action: "archive", assetsProcessed: assetIds.length };
+    }
+
+    case "unarchive": {
+      await immichFetchBatched("/assets", "PUT", assetIds, { visibility: "timeline" }, user);
+      return { action: "unarchive", assetsProcessed: assetIds.length };
     }
 
     case "tag": {

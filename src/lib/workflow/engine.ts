@@ -4,9 +4,16 @@ import { workflows, workflowNodes, workflowEdges, workflowRuns, workflowProcesse
 import { assets } from "@/schema/assets.schema";
 import { exif } from "@/schema";
 import { eq, and, desc, gt, gte, isNull, inArray, sql, ne, SQL } from "drizzle-orm";
-import { buildConditions } from "./conditionBuilder";
+import { buildConditions, visibilityClause } from "./conditionBuilder";
 import { executeAction, previewSyncAction } from "./actionExecutor";
-import { isSyncAction, validateWorkflowGraph } from "@/config/constants/workflow";
+import {
+  isSyncAction,
+  validateWorkflowGraph,
+  triggerVisibilityScope,
+  VisibilityScope,
+  DEFAULT_VISIBILITY_SCOPE,
+  VISIBILITY_SCOPE_LABELS,
+} from "@/config/constants/workflow";
 import { IUser } from "@/types/user";
 import { randomUUID } from "crypto";
 
@@ -79,6 +86,7 @@ async function resolveAssetTrigger(
   userId: string,
   lookbackMinutes: number = 0,
   runId: string = "",
+  scope: VisibilityScope = DEFAULT_VISIBILITY_SCOPE,
 ): Promise<string[]> {
   // Get last successful non-debug run time
   const [lastRun] = await appDb
@@ -115,7 +123,7 @@ async function resolveAssetTrigger(
 
   const baseConditions = [
     eq(assets.ownerId, userId),
-    eq(assets.visibility, "timeline"),
+    visibilityClause(scope),
     eq(assets.status, "active"),
     isNull(assets.deletedAt),
   ];
@@ -260,16 +268,20 @@ export async function executeWorkflow(
     const allProcessedAssetIds = new Set<string>();
 
     // BFS: process nodes with their incoming asset sets
-    const queue: { nodeId: string; assetIds: string[] | null }[] = [];
+    // The trigger's visibility scope rides along with the asset set: every
+    // downstream IF/Switch re-queries the database, and without it they would
+    // re-apply the timeline-only default and drop archived assets on the floor.
+    const queue: { nodeId: string; assetIds: string[] | null; scope: VisibilityScope }[] = [];
 
     // Resolve each asset trigger to get the initial asset set
     for (const triggerNode of triggerNodes) {
       const triggerConfig = JSON.parse(triggerNode.data || "{}");
       const lookback = triggerConfig.lookbackMinutes || 0;
+      const scope = triggerVisibilityScope(triggerNode);
 
       log(runId, `--- Resolving trigger: ${triggerNode.subType} (node: ${triggerNode.id.slice(0, 8)}) ---`);
 
-      const assetIds = await resolveAssetTrigger(triggerNode.subType, workflowId, user.id, lookback, runId);
+      const assetIds = await resolveAssetTrigger(triggerNode.subType, workflowId, user.id, lookback, runId, scope);
       result.matchedAssets += assetIds.length;
 
       log(runId, `Trigger resolved: ${assetIds.length} assets`);
@@ -282,12 +294,12 @@ export async function executeWorkflow(
         inputAssets: 0,
         outputAssets: { out: assetIds.length },
         assetIds: assetIds.slice(0, RESULT_ASSET_SAMPLE),
-        detail: `Lookback: ${lookback}m, Found ${assetIds.length} assets`,
+        detail: `Lookback: ${lookback}m, Visibility: ${VISIBILITY_SCOPE_LABELS[scope]}, Found ${assetIds.length} assets`,
       });
 
       const targets = adjacency.get(triggerNode.id)?.get(null) || [];
       for (const targetId of targets) {
-        queue.push({ nodeId: targetId, assetIds });
+        queue.push({ nodeId: targetId, assetIds, scope });
       }
     }
 
@@ -295,7 +307,7 @@ export async function executeWorkflow(
     let step = 0;
     while (queue.length > 0) {
       step++;
-      const { nodeId, assetIds } = queue.shift()!;
+      const { nodeId, assetIds, scope } = queue.shift()!;
       const node = nodeMap.get(nodeId);
       if (!node) {
         log(runId, `Step ${step}: Node ${nodeId.slice(0, 8)} not found, skipping`);
@@ -312,7 +324,7 @@ export async function executeWorkflow(
           const conditions = config.conditions || [];
           log(runId, `IF: match ${config.match ?? "all"} of ${conditions.length} conditions: ${conditions.map((c: any) => c.type).join(", ")}`);
 
-          const whereClauses = buildConditions(conditions, user.id, config.match ?? "all");
+          const whereClauses = buildConditions(conditions, user.id, config.match ?? "all", scope);
 
           // Scoped to incoming assets (chunked) when available
           const matchedIds = await queryConditionMatches(whereClauses, assetIds);
@@ -342,8 +354,8 @@ export async function executeWorkflow(
           // Route to true/false branches
           const trueTargets = adjacency.get(nodeId)?.get("true") || [];
           const falseTargets = adjacency.get(nodeId)?.get("false") || [];
-          for (const t of trueTargets) queue.push({ nodeId: t, assetIds: trueIds });
-          for (const t of falseTargets) queue.push({ nodeId: t, assetIds: falseIds });
+          for (const t of trueTargets) queue.push({ nodeId: t, assetIds: trueIds, scope });
+          for (const t of falseTargets) queue.push({ nodeId: t, assetIds: falseIds, scope });
 
         } else if (node.subType === "switch") {
           const cases = config.cases || [];
@@ -355,7 +367,7 @@ export async function executeWorkflow(
             const c = cases[ci];
             log(runId, `  Case "${c.label || ci}": match ${c.match ?? "all"} of ${(c.conditions || []).length} conditions, checking against ${remaining?.length ?? "all"} assets`);
 
-            const whereClauses = buildConditions(c.conditions || [], user.id, c.match ?? "all");
+            const whereClauses = buildConditions(c.conditions || [], user.id, c.match ?? "all", scope);
 
             // Scoped to remaining assets (chunked) when available
             const matchedIds = await queryConditionMatches(whereClauses, remaining);
@@ -375,7 +387,7 @@ export async function executeWorkflow(
             result.matchedAssets = Math.max(result.matchedAssets, caseIds.length);
 
             const caseTargets = adjacency.get(nodeId)?.get(c.handle) || [];
-            for (const t of caseTargets) queue.push({ nodeId: t, assetIds: caseIds });
+            for (const t of caseTargets) queue.push({ nodeId: t, assetIds: caseIds, scope });
           }
 
           const caseOutput: Record<string, number> = {};
@@ -393,7 +405,7 @@ export async function executeWorkflow(
 
           // Default branch gets remaining
           const defaultTargets = adjacency.get(nodeId)?.get("default") || [];
-          for (const t of defaultTargets) queue.push({ nodeId: t, assetIds: remaining || [] });
+          for (const t of defaultTargets) queue.push({ nodeId: t, assetIds: remaining || [], scope });
         }
 
       } else if (node.type === "action") {

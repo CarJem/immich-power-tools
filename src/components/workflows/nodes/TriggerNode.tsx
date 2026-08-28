@@ -26,6 +26,9 @@ export default function TriggerNode({ data, selected }: NodeProps) {
   const description = triggerDescriptions[subType] || "";
   const config = data.config ? (typeof data.config === "string" ? JSON.parse(data.config) : data.config) : {};
   const lookbackMin = config.lookbackMinutes;
+  const scopeHint = config.visibilityScope && config.visibilityScope !== "timeline"
+    ? config.visibilityScope === "archive" ? " · archived only" : " · incl. archived"
+    : "";
 
   return (
     <div className={`px-4 py-3 rounded-lg border-2 bg-background min-w-[180px] ${selected ? "border-blue-500" : "border-green-500"}`}>
@@ -38,6 +41,7 @@ export default function TriggerNode({ data, selected }: NodeProps) {
           <p className="text-[10px] text-muted-foreground">
             {description}
             {lookbackMin && subType !== "all_assets" ? ` + ${lookbackMin}m buffer` : ""}
+            {scopeHint}
           </p>
         </div>
       </div>

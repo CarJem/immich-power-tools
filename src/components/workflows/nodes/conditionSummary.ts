@@ -20,6 +20,7 @@ const conditionTypeLabels: Record<ConditionType, string> = {
   resolution: "Resolution",
   rating: "Rating",
   is_favorited: "Favorited",
+  visibility: "Archived / Not Archived",
   file_size: "File Size",
   filename: "File Name / Path",
   file_extension: "Extension",
@@ -124,6 +125,8 @@ export function formatConditionSummary(c: ICondition): string {
     }
     case "is_favorited":
       return c.value === false ? "Not Favorited" : "Favorited";
+    case "visibility":
+      return c.value === "archive" ? "Archived" : "Not Archived";
     case "file_size": {
       if (c.min != null && c.max != null) return `${label}: ${c.min}–${c.max}MB`;
       if (c.min != null) return `${label}: ≥${c.min}MB`;

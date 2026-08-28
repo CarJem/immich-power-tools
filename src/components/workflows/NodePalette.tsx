@@ -1,4 +1,4 @@
-import { FilePlus, FileEdit, Database, GitBranch, GitFork, FolderPlus, FolderInput, FolderMinus, FolderSync, Heart, HeartOff, Archive, Tag, Tags as TagsIcon } from "lucide-react";
+import { FilePlus, FileEdit, Database, GitBranch, GitFork, FolderPlus, FolderInput, FolderMinus, FolderSync, Heart, HeartOff, Archive, ArchiveRestore, Tag, Tags as TagsIcon } from "lucide-react";
 
 interface PaletteItem {
   type: string;
@@ -27,6 +27,7 @@ const actionItems: PaletteItem[] = [
   { type: "action", subType: "favorite", label: "Favorite", icon: Heart, color: "text-purple-500" },
   { type: "action", subType: "unfavorite", label: "Unfavorite", icon: HeartOff, color: "text-purple-500" },
   { type: "action", subType: "archive", label: "Archive", icon: Archive, color: "text-purple-500" },
+  { type: "action", subType: "unarchive", label: "Unarchive", icon: ArchiveRestore, color: "text-purple-500" },
   { type: "action", subType: "tag", label: "Apply Tag", icon: Tag, color: "text-purple-500" },
   { type: "action", subType: "remove_tag", label: "Remove Tag", icon: Tag, color: "text-purple-500" },
   { type: "action", subType: "update_tag", label: "Update Tag", icon: TagsIcon, color: "text-purple-500" },

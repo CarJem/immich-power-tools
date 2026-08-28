@@ -36,6 +36,7 @@ const conditionTypeLabels: Record<ConditionType, string> = {
   resolution: "Resolution",
   rating: "Rating",
   is_favorited: "Favorited",
+  visibility: "Archived / Not Archived",
   file_size: "File Size",
   filename: "File Name / Path",
   file_extension: "File Extension",
@@ -525,6 +526,16 @@ function ConditionFields({ condition, onChange }: { condition: ICondition; onCha
           <SelectContent>
             <SelectItem value="true">Is Favorited</SelectItem>
             <SelectItem value="false">Not Favorited</SelectItem>
+          </SelectContent>
+        </Select>
+      );
+    case "visibility":
+      return (
+        <Select value={condition.value === "archive" ? "archive" : "timeline"} onValueChange={(v) => onChange({ ...condition, value: v })}>
+          <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="timeline">Not Archived</SelectItem>
+            <SelectItem value="archive">Archived</SelectItem>
           </SelectContent>
         </Select>
       );
